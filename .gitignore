@@ -1,2 +1,7 @@
-#You can create a lua file for importing hyprclaude if you want it in one place neatly.
+# You can create a lua file for importing hyprclaude if you want it in one place neatly.
+
 import.lua
+
+# Phasing work in progress.
+
+.lazysetup.py
