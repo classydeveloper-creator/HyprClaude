@@ -24,7 +24,7 @@ They are off by default, so the voice, read aloud and send keys won't work until
 ## Install
 Run the installer script, which clones the repo, backs up any existing config, and links `hyprclaude.lua` into `~/.config/hypr/` for you:
 ```bash
-python lazysetup.py
+python3 lazysetup.py
 ```
 It also checks for updates and can clean up its own temp data later, run it again any time.
 
