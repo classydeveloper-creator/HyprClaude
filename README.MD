@@ -21,7 +21,15 @@ A small Hyprland system for Claude Desktop, written in pure Lua: profiles, keybi
 In claude-desktop-extra, open and enable **Settings > Extra > Custom Shortcuts > Enable custom shortcuts**.
 They are off by default, so the voice, read aloud and send keys won't work until you turn them on.
 
-## Setup
+## Install
+Run the installer script, which clones the repo, backs up any existing config, and links `hyprclaude.lua` into `~/.config/hypr/` for you:
+```bash
+python lazysetup.py
+```
+It also checks for updates and can clean up its own temp data later, run it again any time.
+
+### Manual setup
+If you'd rather not use the installer:
 1. Put `hyprclaude.lua` in `~/.config/hypr/`.
 2. Add this to your Hyprland config:
 ```lua
