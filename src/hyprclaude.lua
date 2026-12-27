@@ -714,4 +714,4 @@ end
 
 return claude
 -- THIS METADATA EDIT IT IF YOU FORK IT - FORMAT: Version~Provider~Branch --
----#1.3~hyprclaude~main#---
+---#1.3~hyprclaude~experimental#---

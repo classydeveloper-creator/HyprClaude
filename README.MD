@@ -6,7 +6,7 @@
 ███  ███  ▄▄▄▄▄██▀  ███▀▀▀▀   ███       ███▄▄███ ▀▀██▄  ███▄▄███  ███▄▄███  ███▄▄███  ███▄▄██▓
 ```
 ---
-# HyprClaude `BETA`
+# HyprClaude `BETA - Experimental`
 
 A small Hyprland system for Claude Desktop, written in pure Lua: profiles, keybinds and a scratchpad grid for your Claude windows.
 
