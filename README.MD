@@ -7,12 +7,9 @@
 ```
 ---
 # HyprClaude *<!--@branch@-->*
-
-A small Hyprland system for Claude Desktop, written in pure Lua: profiles, keybinds and a scratchpad grid for your Claude windows.
+## A small Hyprland system for Claude Desktop, written in pure Lua: profiles, keybinds and a scratchpad grid for your Claude windows.
 ---
 ## <!--@news@-->
----
---
 
 > **Beta** - Expect bugs and changes.
 > Unofficial: not made or endorsed by Anthropic.
