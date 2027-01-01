@@ -1,2 +1,8 @@
 # You can create a lua file for importing hyprclaude if you want it in one place neatly.
-import.lua
+/import.lua
+
+# Brancher-Script
+stage-brancher-*/
+
+# pycache
+__pycache__/
