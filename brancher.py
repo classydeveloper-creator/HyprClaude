@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from lazysetup import AskPermission, GitNews
@@ -130,57 +131,81 @@ def sync_and_push_main(
 ) -> None:
     if not stage_dir.is_dir():
         raise FileNotFoundError(f"Stage folder not found: {stage_dir}")
-    if not main_worktree.is_dir():
-        raise FileNotFoundError(f"Main worktree not found: {main_worktree}")
 
-    # Confirm the worktree is actually on lowercase 'main'
-    current_branch = subprocess.run(
-        ["git", "-C", str(main_worktree), "branch", "--show-current"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    if current_branch != branch:
-        raise RuntimeError(
-            f"Expected branch '{branch}' in {main_worktree}, got '{current_branch}'."
+    temp_dir: tempfile.TemporaryDirectory[str] | None = None
+    created_temp_worktree = False
+
+    if main_worktree.is_dir():
+        worktree = main_worktree
+    else:
+        temp_dir = tempfile.TemporaryDirectory(prefix="hyprclaude-main-")
+        worktree = Path(temp_dir.name)
+        subprocess.run(
+            ["git", "-C", str(ProjectRoot), "worktree", "prune"],
+            check=True,
         )
+        subprocess.run(
+            ["git", "-C", str(ProjectRoot), "worktree", "add", str(worktree), branch],
+            check=True,
+        )
+        created_temp_worktree = True
 
-    # Replace tracked/untracked files in main_worktree (keep .git intact)
-    for item in main_worktree.iterdir():
-        if item.name == ".git":
-            continue
-        if item.is_dir():
-            shutil.rmtree(item)
-        else:
-            item.unlink()
+    try:
+        current_branch = subprocess.run(
+            ["git", "-C", str(worktree), "branch", "--show-current"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        if current_branch != branch:
+            raise RuntimeError(
+                f"Expected branch '{branch}' in {worktree}, got '{current_branch}'."
+            )
 
-    for item in stage_dir.iterdir():
-        dest = main_worktree / item.name
-        if item.is_dir():
-            shutil.copytree(item, dest, symlinks=True)
-        else:
-            shutil.copy2(item, dest)
+        # Replace tracked/untracked files in worktree (keep .git intact)
+        for item in worktree.iterdir():
+            if item.name == ".git":
+                continue
+            if item.is_dir():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
 
-    # Only commit and push if something actually changed
-    status = subprocess.run(
-        ["git", "-C", str(main_worktree), "status", "--porcelain"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    if not status.stdout.strip():
-        print("No changes to commit on main.")
-        return
+        for item in stage_dir.iterdir():
+            dest = worktree / item.name
+            if item.is_dir():
+                shutil.copytree(item, dest, symlinks=True)
+            else:
+                shutil.copy2(item, dest)
 
-    subprocess.run(["git", "-C", str(main_worktree), "add", "-A"], check=True)
-    subprocess.run(
-        ["git", "-C", str(main_worktree), "commit", "-m", commit_message],
-        check=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(main_worktree), "push", remote, branch],
-        check=True,
-    )
+        # Only commit and push if something actually changed
+        status = subprocess.run(
+            ["git", "-C", str(worktree), "status", "--porcelain"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        if not status.stdout.strip():
+            print("No changes to commit on main.")
+            return
+
+        subprocess.run(["git", "-C", str(worktree), "add", "-A"], check=True)
+        subprocess.run(
+            ["git", "-C", str(worktree), "commit", "-m", commit_message],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(worktree), "push", remote, branch],
+            check=True,
+        )
+    finally:
+        if created_temp_worktree:
+            subprocess.run(
+                ["git", "-C", str(ProjectRoot), "worktree", "remove", "--force", str(worktree)],
+                check=False,
+            )
+        if temp_dir is not None:
+            temp_dir.cleanup()
 
 
 # default program
