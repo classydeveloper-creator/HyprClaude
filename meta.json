@@ -1,8 +1,8 @@
 {
-    "news": "HyprClaude (V1.4)\nFixed scratchpad rules to disable when hyprclaude is not active to avoid hiding claude when not active(lua)\ncleaned-up lazysetup (python)\nGrab it and give it a try!",
+    "news": "News - HyprClaude (V1.5)\nNew Git-SYSTEM in place for metadata.\n Fixed scratchpad rules to disable when hyprclaude is not active to avoid hiding claude when not active(lua)\ncleaned-up lazysetup (python)\nGrab it and give it a try!",
     "meta": {
-        "Version": 1.4,
+        "Version": 1.5,
         "Provider": "hyprclaude",
-        "Branch": "main"
+        "Branch": "experimental"
     }
 }

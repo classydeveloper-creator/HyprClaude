@@ -714,5 +714,3 @@ function claude:init(noScan, removeDefault)
 end
 
 return claude
--- THIS METADATA EDIT IT IF YOU FORK IT - FORMAT: Version~Provider~Branch --
----#1.4~hyprclaude~main#---

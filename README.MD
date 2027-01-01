@@ -9,8 +9,12 @@
 # HyprClaude *<!--@branch@-->*
 
 A small Hyprland system for Claude Desktop, written in pure Lua: profiles, keybinds and a scratchpad grid for your Claude windows.
+---
+## <!--@news@-->
+---
+--
 
-> **Beta and unfinished.** Expect bugs and changes.
+> **Beta** - Expect bugs and changes.
 > Unofficial: not made or endorsed by Anthropic.
 
 ## Requirements
@@ -66,4 +70,4 @@ Claude windows open hidden in the scratchpad. Press `alt_r + k` to show or hide 
 > 'My stance on AI' : I'm love-hate on vibe coding, and pretty anti-Claude. It's smart, though. I wrote the base of this myself. I used AI to look up Hyprland rules and the app's flags, and later for the profile scan and some fixes. Please know how to use Hyprland Lua and understand how to code Lua before submitting a pull request, and test your code. I don't want multiple languages or Rust in this project. It's pure Lua and simple, so only add on if you know how to, please.
 
 ---
-#### `Hypr-Claude` by YumDev - *@2026*
+#### `Hypr-Claude` <!--@version@--> by YumDev - *@2026*

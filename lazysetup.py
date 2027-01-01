@@ -16,14 +16,17 @@ if sysplat != "linux":
         f">> This installer script is only for linux/hyprland, {sysplat} is not supported."
     )
 
-# Avoid Using dependencys, standard library only this script is aimmed to be easy install no installs needed for the installer #
-# Fork this script and edit it you plan to branch off your own hyprclaude, edit your scripts and meta data to match - Please keep the meta data structure matching offical meta stucture for keeping the installer easy.
+# Standard library only - avoid external dependencies so the installer needs no extra installs.
+# Fork and edit this script if you branch off your own HyprClaude build, and update your scripts
+# and metadata to match. Keep the metadata structure aligned with the official schema so the
+# installer stays easy to use.
 
 parser = argparse.ArgumentParser(
     description="HyprClaude installer/updater for Linux + Hyprland."
 )
 parser.add_argument("--disable-news", action="store_true")
 args = parser.parse_args()
+
 
 def AskPermission(Question: str):
     try:
@@ -47,6 +50,8 @@ class DCloud:
 class DHyprland:
     Config = Path("~/.config/hypr").expanduser()
     Main = Config / "hyprland.lua"
+    HyprClaude = Config / "hyprclaude.lua"
+    HyprClaudeNews = Config / "hyprclaude.news.json"
 
     def __init__(self) -> None:
         if not self.Config.is_dir():
@@ -65,6 +70,7 @@ class DInstaller:
     # Builder
     Source: Path = Build / "src"
     Content: Path = Source / "hyprclaude.lua"
+    News: Path = Build / "meta.json"
     # Backups
     Backup: Path = WorkFolder / "backups"
 
@@ -124,20 +130,11 @@ class Meta:
         return cls(**{k: data[k] for k in required})
 
 
-def ParseMetaData() -> Meta:
-    NewMeta = Meta(0, "?", "?")
-    Target: Path = Path(directory.Hyprland.Config / "hyprclaude.lua")
-    if not Target.is_file():
-        return NewMeta
-    Lines = Target.read_text(encoding="utf-8").splitlines()
-    EndLine = Lines[-1] if Lines else None
-    if EndLine:
-        Explode = EndLine.removeprefix(LinkerStart).removesuffix(LinkerEnd).split("~")
-        if len(Explode) == 3:
-            NewMeta.Version = float(Explode[0])
-            NewMeta.Provider = str(Explode[1])
-            NewMeta.Branch = str(Explode[2])
-    return NewMeta
+def ParseMetaData():
+    if not directory.Hyprland.HyprClaudeNews.is_file():
+        return None
+    with open(directory.Hyprland.HyprClaudeNews, "r", encoding="utf-8") as file:
+        return GitNews.from_dict(json.load(file))
 
 
 def RunBackup():
@@ -171,6 +168,7 @@ def RunInstall(push: bool = True):
     FlaggedInstall = True
     ClearBuildData()
     try:
+        print("> Requesting GIT.")
         subprocess.run(
             ["git", "clone", directory.Cloud.gitRepo, str(directory.Installer.Build)],
             check=True,
@@ -181,6 +179,10 @@ def RunInstall(push: bool = True):
                 f"> Install Finished - pushing to build to {directory.Hyprland.Config}..."
             )
             shutil.copy(directory.Installer.Content, directory.Hyprland.Config)
+            shutil.copy(
+                directory.Installer.News,
+                directory.Hyprland.Config / "hyprclaude.news.json",
+            )
             print(f"> HyprClaude has been installed to {directory.Hyprland.Config}...")
         else:
             print(f"> The build is installed at {directory.Installer.Build}...")
@@ -229,7 +231,10 @@ def CheckVersionMatch(noPrint: bool = False) -> tuple[bool, GitNews | None]:
     print(">> Starting Matcher")
     News = GetGitNews()
     LatestMeta = News.meta
-    SourceMeta = ParseMetaData()
+    Source = ParseMetaData()
+    if not Source:
+        return False, None
+    SourceMeta = Source.meta
     Conflicted = (
         (LatestMeta.Provider != SourceMeta.Provider)
         or (LatestMeta.Branch != SourceMeta.Branch)
@@ -375,7 +380,6 @@ class Program:
         return True
 
     Choices: list[tuple[str, Callable[[], bool]]]
-
 
     def Pickint(self, Header: str = "") -> int | None:
         try:
