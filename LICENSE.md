@@ -1,4 +1,4 @@
-# HyprClaude `BETA`
+# HyprClaude
 ## *MIT* License
 Copyright (c) *@2026* [YumDev](https://github.com/classydeveloper-creator)
 

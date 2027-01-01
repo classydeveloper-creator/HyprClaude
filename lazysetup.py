@@ -9,27 +9,34 @@ from datetime import datetime
 from pathlib import Path
 from urllib import request
 
+# Platform-lock #
+sysplat = sys.platform
+if sysplat != "linux":
+    raise NotImplementedError(
+        f">> This installer script is only for linux/hyprland, {sysplat} is not supported."
+    )
+
+# Avoid Using dependencys, standard library only this script is aimmed to be easy install no installs needed for the installer #
+# Fork this script and edit it you plan to branch off your own hyprclaude, edit your scripts and meta data to match - Please keep the meta data structure matching offical meta stucture for keeping the installer easy.
+
 parser = argparse.ArgumentParser(
     description="HyprClaude installer/updater for Linux + Hyprland."
 )
 parser.add_argument("--disable-news", action="store_true")
 args = parser.parse_args()
 
-print("* Lazy-Hyprclaude-installer *")
-sysplat = sys.platform
-if sysplat in ("win32", "darwin"):
-    raise NotImplementedError(
-        f"This installer script is only for linux/hyprland, {sysplat} is not supported."
-    )
-
-
 def AskPermission(Question: str):
-    return input(f"-> {Question} (Y/N):").lower() == "y"
+    try:
+        return input(f"{Question} (Y/N):").lower() == "y"
+    except KeyboardInterrupt:
+        return False
 
 
-if not AskPermission("Start installer - this will create tmp data?"):
-    print("Install Aborted.")
-    sys.exit()
+if __name__ == "__main__":
+    print("* Lazy-Hyprclaude-installer *")
+    if not AskPermission("Allow the Installer to create temporary data - required?"):
+        print("> Installer-Aborted.")
+        sys.exit(2)
 
 
 class DCloud:
@@ -85,8 +92,8 @@ class Directory:
         self.Installer: DInstaller = DInstaller()
 
 
-print("Starting Installer...")
 directory = Directory()
+FlaggedInstall = False  # User-Requested update/install,
 LinkerStart = "---#"
 LinkerEnd = "#---"
 LinkerHeader = f"{LinkerStart}Hyprclaude-Linked{LinkerEnd}"
@@ -119,11 +126,10 @@ class Meta:
 
 def ParseMetaData() -> Meta:
     NewMeta = Meta(0, "?", "?")
-    Lines = (
-        Path(directory.Hyprland.Config / "hyprclaude.lua")
-        .read_text(encoding="utf-8")
-        .splitlines()
-    )
+    Target: Path = Path(directory.Hyprland.Config / "hyprclaude.lua")
+    if not Target.is_file():
+        return NewMeta
+    Lines = Target.read_text(encoding="utf-8").splitlines()
     EndLine = Lines[-1] if Lines else None
     if EndLine:
         Explode = EndLine.removeprefix(LinkerStart).removesuffix(LinkerEnd).split("~")
@@ -143,7 +149,7 @@ def RunBackup():
     ExistingMain = directory.Hyprland.Main
     if ExistingHyprclaude.is_file():
         shutil.copy(ExistingHyprclaude, NewBackup)
-        print("Pervious hyprclaude saved.")
+        print("> Pervious hyprclaude saved.")
     shutil.copy(ExistingMain, NewBackup)
     shutil.make_archive(str(directory.Installer.Backup / now), "zip", NewBackup)
     shutil.rmtree(NewBackup)
@@ -161,6 +167,8 @@ def ClearBuildData():
 
 
 def RunInstall(push: bool = True):
+    global FlaggedInstall
+    FlaggedInstall = True
     ClearBuildData()
     try:
         subprocess.run(
@@ -168,15 +176,17 @@ def RunInstall(push: bool = True):
             check=True,
         )
         directory.Installer.checkBuild()
+        if push:
+            print(
+                f"> Install Finished - pushing to build to {directory.Hyprland.Config}..."
+            )
+            shutil.copy(directory.Installer.Content, directory.Hyprland.Config)
+            print(f"> HyprClaude has been installed to {directory.Hyprland.Config}...")
+        else:
+            print(f"> The build is installed at {directory.Installer.Build}...")
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
         print(f">> Install failed: {e}")
         return
-    if push:
-        print(f"Install Finished - pushing to build to {directory.Hyprland.Config}...")
-        shutil.copy(directory.Installer.Content, directory.Hyprland.Config)
-        print(f"HyprClaude has been installed to {directory.Hyprland.Config}...")
-    else:
-        print(f"The build is installed at {directory.Installer.Build}...")
 
 
 def IsMainLinked():
@@ -211,27 +221,35 @@ def GetGitNews() -> GitNews:
     return GitNews.from_dict(data)
 
 
-def CheckVersionMatch():
-    print("Matching verison:")
+def CheckVersionMatch(noPrint: bool = False) -> tuple[bool, GitNews | None]:
+    if args.disable_news:
+        if not noPrint:
+            print(">> NEWS is disabled - cannot match update at your own risk.")
+        return False, None
+    print(">> Starting Matcher")
     News = GetGitNews()
     LatestMeta = News.meta
     SourceMeta = ParseMetaData()
-    print(
-        f"Source V-{SourceMeta.Version}, P-{SourceMeta.Provider}, B-{SourceMeta.Branch}"
+    Conflicted = (
+        (LatestMeta.Provider != SourceMeta.Provider)
+        or (LatestMeta.Branch != SourceMeta.Branch)
+        or (LatestMeta.Version > SourceMeta.Version)
     )
-    print(
-        f"Lastest V-{LatestMeta.Version}, P-{LatestMeta.Provider}, B-{LatestMeta.Branch}"
-    )
-    if (
-        LatestMeta.Provider != SourceMeta.Provider
-        or LatestMeta.Branch != SourceMeta.Branch
-    ):
+    if not noPrint:
         print(
-            "Provider does not match the source - Warning any-update could break existing code connections..."
+            f"""
+--- Matcher ---
+>> Source: V-{SourceMeta.Version}, P-{SourceMeta.Provider}, B-{SourceMeta.Branch}...
+>> Git: V-{LatestMeta.Version}, P-{LatestMeta.Provider}, B-{LatestMeta.Branch}...
+--- Details ---
+Provider: {(LatestMeta.Provider == SourceMeta.Provider) and "Passed, Matches." or "!! Conflicted, Provider dose not match source. !!"}
+Branch: {(LatestMeta.Branch == SourceMeta.Branch) and "Passed, Matches." or "!! Conflicted, Branch dose not match source. !!"}
+Version: {(LatestMeta.Version > SourceMeta.Version) and "!! Hyprclaude is running an outdated version. !!" or "Hyprclaude is running lastest."}
+--- {Conflicted and "Provider/branch does not match the source - Warning any-update could break existing connections..." or "No Issues!"} ---
+>> Matcher finished.
+            """
         )
-    if LatestMeta.Version > SourceMeta.Version:
-        print("Hyprclaude is running an outdated version.")
-    return News
+    return (Conflicted, News)
 
 
 def ShowNews():
@@ -248,131 +266,152 @@ def ShowNews():
 
 def RunLinker():
     if IsMainLinked():
-        print("Skipped auto linker - Existing Link.")
+        print("> Skipped auto linker - Existing Link.")
         return
     print(
         r"""
                            - !! IMPORTANT !! -
 Auto-linker tries to inject the Hypr-Claude into the hyprland main file 
  |-> no: you must manually require and link hypr-claude into your main file.
-  \_ -> yes: tries to inject hypr-claude into main file.
+  \_ -> yes: tries to inject hypr-claude into main-file. 
+            -->
     """
     )
     if not AskPermission("Use Auto-link to main?"):
-        print("Auto-Link choice skipped - you must manually link it.")
+        print(">Auto-Link choice skipped - you must manually link it.")
         return
     if not AskPermission(
-        "Confirm Use Auto-link.. It will try to append the link to the bottom of your main hyprland file..."
+        "> Confirm Use Auto-link.. It will try to append the link to the bottom of your main hyprland file..."
     ):
-        print("Auto-Link confirm choice skipped - you must manually link it.")
+        print("> Auto-Link confirm choice skipped - you must manually link it.")
         return
-    print("Writing-Link...")
+    print("> Writing-Link...")
     with open(directory.Hyprland.Main, "a") as file:
         file.write(LinkerBlock)
-    print("Linked...")
+    print("> Linked...")
 
 
 # Main-Program
 
 
-def InstallMenuAction() -> bool:
-    print(">> Main Installer.")
-    if AskPermission(
-        f"Perform backup before installing its recommended - it will be stored at {directory.Installer.Backup}."
-    ):
-        RunBackup()
-    RunInstall()
-    RunLinker()
-    return False
+class Program:
+    def __init__(self) -> None:
+        print("Starting Installer...")
+        self.Choices = [
+            ("Install", self.InstallMenuAction),
+            ("Update", self.UpdateMenuAction),
+            ("Check Updates", self.CheckUpdatesMenuAction),
+            ("Open Backups", self.BackupsMenuAction),
+            ("Clean (Removes backups/builds)", self.CleanMenuAction),
+            ("Exit", self.ExitMenuAction),
+        ]
 
-
-def UpdateMenuAction() -> bool:
-    print(">> Update")
-    if AskPermission(
-        f"Perform backup before installing its recommended - it will be stored at {directory.Installer.Backup}."
-    ):
-        RunBackup()
-    if AskPermission(
-        "This will override any changes you made in hyprclaude.lua - If you edited the code do not update it, create an fork for it."
-    ):
+    def InstallMenuAction(self) -> bool:
+        print(">> Main Installer.")
+        if AskPermission(
+            f"> Perform backup before installing its recommended - it will be stored at {directory.Installer.Backup}."
+        ):
+            RunBackup()
         RunInstall()
-    return False
+        RunLinker()
+        return False
+
+    def UpdateMenuAction(self) -> bool:
+        print(">> Update")
+        Conflicted, News = CheckVersionMatch()
+        if Conflicted and not AskPermission(
+            "> Source data conflicts with git data are you sure you want to update, this could wipe data or break it..."
+        ):
+            print("Update-stopped.")
+            return False
+        print(f"> News: {News and News.news or '-disabled-'}")
+        if AskPermission(
+            f"> Perform backup before installing its recommended - it will be stored at {directory.Installer.Backup}."
+        ):
+            RunBackup()
+        if AskPermission(
+            "> This will override any changes you made in hyprclaude.lua - If you edited the code do not update it, create an fork for it."
+        ):
+            RunInstall()
+        return False
+
+    def BackupsMenuAction(self) -> bool:
+        print(">> Backups")
+        print("> Requesting File-manager..\n")
+        try:
+            subprocess.run(
+                ["xdg-open", directory.Installer.Backup],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+            )
+        except subprocess.SubprocessError:
+            print(f"> File manager error its at: '{directory.Installer.Backup}'")
+        return False
+
+    def CleanMenuAction(self) -> bool:
+        print(">> Cleaner")
+        if not AskPermission(
+            "Are you sure you want to clear the install data, the following items will be removed:\n > backups(restore points before changes)\n > build(git-copy)\n   --confirm deletion"
+        ):
+            print("> clean-cancelled.")
+            return False
+        if not AskPermission(
+            "Confirm your choice it will wipe the backups/build-data."
+        ):
+            print("> clean-cancelled.")
+            return False
+        shutil.rmtree(directory.Installer.WorkFolder)
+        print(">> Temporary-data removed, program must close.")
+        return True
+
+    def CheckUpdatesMenuAction(self) -> bool:
+        print("> Checking for updates...")
+        CheckVersionMatch()
+        return False
+
+    def ExitMenuAction(self) -> bool:
+        print(">> Exited")
+        return True
+
+    Choices: list[tuple[str, Callable[[], bool]]]
 
 
-def BackupsMenuAction() -> bool:
-    print(">> Backups")
-    print("Requesting File-manager..\n")
-    try:
-        subprocess.run(
-            ["xdg-open", directory.Installer.Backup],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stdin=subprocess.DEVNULL,
+    def Pickint(self, Header: str = "") -> int | None:
+        try:
+            return int(input(f"{Header} ~> ")) - 1
+        except ValueError:
+            return None
+
+    def Quit(self, NoForceClose: bool = False):
+        print(
+            f"Installer finished - {FlaggedInstall and 'Enjoy hyprclaude!' or 'Goodbye.'}"
         )
-    except subprocess.SubprocessError:
-        print(f"File manager error its at: '{directory.Installer.Backup}'")
-    return False
+        if not NoForceClose:
+            sys.exit(0)
+
+    def Mainloop(self, NoForceClose: bool = False):
+        try:
+            ShowNews()
+            NoSend = False
+            while True:
+                if not NoSend:
+                    print("> Installer:")
+                    for Index, Item in enumerate(self.Choices):
+                        print(f"        - {Index + 1}: {Item[0]}")
+                NoSend = False
+                Choice = self.Pickint()
+                if Choice is not None and 0 <= Choice < len(self.Choices):
+                    Call = self.Choices[Choice]
+                    if Call and Call[1]():
+                        break
+                else:
+                    print("> no-target.")
+                    NoSend = True
+            self.Quit()
+        except KeyboardInterrupt:
+            self.Quit()
 
 
-def CleanMenuAction() -> bool:
-    print(">> Cleaner")
-    if not AskPermission(
-        "Are you sure you want to clear the install data, the following items will be removed:\n > backups(restore points before changes)\n > build(git-copy)\n   --confirm deletion"
-    ):
-        print("clean-cancelled.")
-        return False
-    if not AskPermission("Confirm your choice it will wipe the backups/build-data."):
-        print("clean-cancelled.")
-        return False
-    shutil.rmtree(directory.Installer.WorkFolder)
-    print("Temp-data cleared.")
-    return True
-
-
-def CheckUpdatesMenuAction() -> bool:
-    print("Checking for updates...")
-    CheckVersionMatch()
-    return False
-
-
-def ExitMenuAction() -> bool:
-    print(">> Exit")
-    return True
-
-
-Choices: list[tuple[str, Callable[[], bool]]] = [
-    ("Install", InstallMenuAction),
-    ("Update", UpdateMenuAction),
-    ("Check Updates", CheckUpdatesMenuAction),
-    ("Open Backups", BackupsMenuAction),
-    ("Clean (Removes backups/builds)", CleanMenuAction),
-    ("Exit", ExitMenuAction),
-]
-
-
-def Pickint(Header: str = "") -> int | None:
-    try:
-        return int(input(f"{Header} ~> ")) - 1
-    except ValueError:
-        return None
-
-
-ShowNews()
-
-NoSend = False
-while True:
-    if not NoSend:
-        print("> Installer:")
-        for Index, Item in enumerate(Choices):
-            print(f"        - {Index + 1}: {Item[0]}")
-    NoSend = False
-    Choice = Pickint()
-    if Choice is not None and 0 <= Choice < len(Choices):
-        Call = Choices[Choice]
-        if Call and Call[1]():
-            break
-    else:
-        print(">> not-found.")
-        NoSend = True
-
-print("Goodbye.")
+if __name__ == "__main__":
+    Program().Mainloop()

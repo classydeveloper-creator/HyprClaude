@@ -1,8 +1,8 @@
---- ██▓                                               ██▓                            ██▓
---- ███▀▀█▓▄  ██▓ ██▓▄  ███▀▀█▓▄  ███▀▀█▓▄  ███▀▀█▓▄  ███   ███▀▀█▓▄  ██▓ ██▓▄ ▄▄██▀▀███  ███▀▀█▓▄
---- ███  ███  ███  ███  ███  ███  ███  ███  ███ ▀▀▀▀  ███  ▄▄▄▄▄▄███  ███  ███  ███  ███  ███▄▄██▀
---- ███  ███  ███▄▄███  ███  ███  ███       ███  ███  ███   ███  ███  ███  ███  ███  ███  ███ ▄▄▄▄
---- ███  ███  ▄▄▄▄▄██▀  ███▀▀▀▀   ███       ███▄▄███ ▀▀██▄  ███▄▄███  ███▄▄███  ███▄▄███  ███▄▄██▓
+-- ██▓                                               ██▓                            ██▓
+-- ███▀▀█▓▄  ██▓ ██▓▄  ███▀▀█▓▄  ███▀▀█▓▄  ███▀▀█▓▄  ███   ███▀▀█▓▄  ██▓ ██▓▄ ▄▄██▀▀███  ███▀▀█▓▄
+-- ███  ███  ███  ███  ███  ███  ███  ███  ███ ▀▀▀▀  ███  ▄▄▄▄▄▄███  ███  ███  ███  ███  ███▄▄██▀
+-- ███  ███  ███▄▄███  ███  ███  ███       ███  ███  ███   ███  ███  ███  ███  ███  ███  ███ ▄▄▄▄
+-- ███  ███  ▄▄▄▄▄██▀  ███▀▀▀▀   ███       ███▄▄███ ▀▀██▄  ███▄▄███  ███▄▄███  ███▄▄███  ███▄▄██▓
 ---  # HyprClaude `BETA`
 ---
 ---
@@ -73,9 +73,7 @@
 ---  **Note:** `pkill claude` can also close Claude Code sessions.
 local claude = {
     currentProfileIndex = 1,
-    profiles = {
-        -- Who will i be speaking to? (Insert a string key here of your profile or use claude:addprofile("profilename"))
-    },
+    profiles = {},                      -- add your profiles to where you import it, you dont need to do this if you have scan enabled.
     preloadClaude = true,               -- Loads all accounts before starting.(HYPRLAND BIND)
     killClaudeAfterExit = false,        -- Can be risky if you actively using claude and you end it you lose data. (HYPRLAND BIND)
     debugMode = false,                  -- Prints debug infomation (Dont use if your not debuging)
@@ -110,7 +108,7 @@ local claude = {
             suggestion = 4,
             passed = 5,
             none = 6
-        },
+        }
     },
     scratchpadOptions = {
         useScratchpad = true,
@@ -292,7 +290,7 @@ function claude:callOverlay()
 end
 
 ---@param Base number
----@return unknown
+---@return number
 function claude.secondsToMilliseconds(Base)
     return Base * 1000
 end
@@ -349,7 +347,7 @@ function claude.FormatKeybind(str)
 end
 
 ---Hyprland connection
----@return { claudeQuickAsk:HL.WindowRule, keybinds:{[number]:HL.Keybind}}?
+---@return { claudeQuickAsk:HL.WindowRule, keybinds:{[number]:HL.Keybind},claudeZone:HL.WindowRule? }?
 function claude:connectHyprland()
     if self.__hyprlinked__ then
         return nil
@@ -359,6 +357,21 @@ function claude:connectHyprland()
     local claudeActive = false
     local FirstTrigger = false
     local ActiveSwitching = false
+    local Connections = {
+        --Window-rules:
+        claudeZone = nil, ---@type HL.WindowRule?
+        claudeQuickAsk = hl.window_rule({
+            name = "claude-quick-ask",
+            match = {
+                class = "^claude-quick-entry$",
+                title = "^Quick Entry$",
+            },
+            float = true,
+            center = true,
+            border_size = 0,
+        }),
+        keybinds = {} ---@type {[string]:HL.Keybind}
+    }
     ---@type { [number]:{ Info:string,Key:string|{[number]:string},Binding:function } }
     local Keybinds = {
         {
@@ -499,6 +512,9 @@ function claude:connectHyprland()
                 self.notificationSize,
                 "passed"
             )
+            if Connections.claudeZone then
+                Connections.claudeZone:set_enabled(claudeActive)
+            end
             if claudeActive then
                 if self.preloadClaude then
                     self:preloadClaudes()
@@ -527,6 +543,15 @@ function claude:connectHyprland()
             end
         end
     })
+    table.insert(Keybinds, {
+        Info = "Help",
+        Key = "z",
+        Binding = function()
+            if claudeActive then
+                help()
+            end
+        end
+    })
     if self.scratchpadOptions.useScratchpad then
         table.insert(Keybinds, {
             Info = "Toggle Scratchpad",
@@ -537,63 +562,39 @@ function claude:connectHyprland()
                 end
             end
         })
-    end
-    table.insert(Keybinds, {
-        Info = "Help",
-        Key = "z",
-        Binding = function()
-            if claudeActive then
-                help()
-            end
-        end
-    })
-    local Connections = {
-        --Window-rules:
-        claudeQuickAsk = hl.window_rule({
-            name = "claude-quick-ask",
-            match = {
-                class = "^claude-quick-entry$",
-                title = "^Quick Entry$",
-            },
-            float = true,
-            center = true,
-            border_size = 0,
-        }),
-        keybinds = {} ---@type {[string]:HL.Keybind}
-    }
-    if self.scratchpadOptions.useScratchpad then
         -- Every Claude window opens silently in the one zone, however long it takes to load.
         Connections.claudeZone = hl.window_rule({
             name = "claude-zone",
             match = { class = "^com\\.anthropic\\.Claude.*$" },
             workspace = "special:" .. self.scratchpadOptions.padName .. " silent",
+            enabled = false
         })
-    end
-    if self.scratchpadOptions.useScratchpad and self.scratchpadOptions.useGrid then
-        -- Even grid for the zone, resizes itself as windows open and close.
-        hl.layout.register("claude-grid", {
-            recalculate = function(ctx)
-                local Count = #ctx.targets
-                if Count == 0 then
-                    return
+        if self.scratchpadOptions.useGrid then
+            -- Even grid for the zone, resizes itself as windows open and close.
+            hl.layout.register("claude-grid", {
+                recalculate = function(ctx)
+                    local Count = #ctx.targets
+                    if Count == 0 then
+                        return
+                    end
+                    local Columns = math.ceil(math.sqrt(Count))
+                    local Rows = math.ceil(Count / Columns)
+                    local Width, Height = ctx.area.w / Columns, ctx.area.h / Rows
+                    for Index, Target in ipairs(ctx.targets) do
+                        Target:place({
+                            x = ctx.area.x + ((Index - 1) % Columns) * Width,
+                            y = ctx.area.y + math.floor((Index - 1) / Columns) * Height,
+                            w = Width,
+                            h = Height
+                        })
+                    end
                 end
-                local Columns = math.ceil(math.sqrt(Count))
-                local Rows = math.ceil(Count / Columns)
-                local Width, Height = ctx.area.w / Columns, ctx.area.h / Rows
-                for Index, Target in ipairs(ctx.targets) do
-                    Target:place({
-                        x = ctx.area.x + ((Index - 1) % Columns) * Width,
-                        y = ctx.area.y + math.floor((Index - 1) / Columns) * Height,
-                        w = Width,
-                        h = Height
-                    })
-                end
-            end
-        })
-        hl.workspace_rule({
-            workspace = "special:" .. self.scratchpadOptions.padName,
-            layout = "lua:claude-grid"
-        })
+            })
+            hl.workspace_rule({
+                workspace = "special:" .. self.scratchpadOptions.padName,
+                layout = "lua:claude-grid"
+            })
+        end
     end
     ---@param Key string
     ---@param Binding function
@@ -714,4 +715,4 @@ end
 
 return claude
 -- THIS METADATA EDIT IT IF YOU FORK IT - FORMAT: Version~Provider~Branch --
----#1.3~hyprclaude~main#---
+---#1.4~hyprclaude~main#---
