@@ -15,7 +15,6 @@ Kept = [
     ".gitignore",
     ".luarc.json",
     ".github/PULL_REQUEST_TEMPLATE.md",
-    "brancher.py",
 ]
 
 
@@ -96,7 +95,8 @@ def stage(name: str = "main", scrub: dict[str, str] | None = None):
 
     for file in ProjectRoot.iterdir():
         if (
-            not file.name.startswith("stage-brancher-")
+            file.name != selfpath.name
+            and not file.name.startswith("stage-brancher-")
             and not file.name.startswith(".")
             and file.name != "__pycache__"
         ):
