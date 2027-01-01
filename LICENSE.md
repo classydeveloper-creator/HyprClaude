@@ -10,4 +10,4 @@ Copyright (c) *@2026* [YumDev](https://github.com/classydeveloper-creator)
 - [Hyprland](https://github.com/hyprwm/Hyprland)
 - [claude-desktop-extra](https://github.com/patrickjaja/claude-desktop-extra)
 ---
-#### HyprClaude 1.5 *@2026*
+#### HyprClaude 1.51 *@2026*
